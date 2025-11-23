@@ -1,26 +1,40 @@
 import express from "express";
 import CrmData from "../models/CrmData.js";
+import upload from "../middleware/upload.js";
 
 const router = express.Router();
 
-// 1️⃣ Create CRM Lead/Deal
-router.post("/createCrm", async (req, res) => {
+/* -------------------- CREATE CRM WITH IMAGE -------------------- */
+router.post("/createCrm", upload.single("image"), async (req, res) => {
   try {
+    console.log("📩 Received Body:", req.body);
+    console.log("🖼 Uploaded File:", req.file);
+
+    const requiredFields = ["name", "company", "email", "phone", "address", "city", "pincode", "state", "quantity"];
+
+    for (let field of requiredFields) {
+      if (!req.body[field]) {
+        return res.status(400).json({ error: `${field} is required` });
+      }
+    }
+
     const crm = new CrmData({
-      ...req.body, // all fields, including quantity
-      dealStatus: req.body.dealStatus || "qualified",
+      ...req.body,
+      image: req.file ? req.file.filename : null,
       type: req.body.type || "Lead",
+      dealStatus: req.body.dealStatus || "qualified",
     });
 
     await crm.save();
-    res.status(201).json(crm);
+    res.status(201).json({ success: true, message: "CRM created successfully", data: crm });
+
   } catch (error) {
-    console.error("Create CRM Error:", error);
+    console.error("❌ Error creating CRM:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// 2️⃣ Get Leads
+/* -------------------- GET ALL LEADS -------------------- */
 router.get("/getCrmLead", async (req, res) => {
   try {
     const leads = await CrmData.find({ type: "Lead" });
@@ -30,7 +44,7 @@ router.get("/getCrmLead", async (req, res) => {
   }
 });
 
-// 3️⃣ Get Deals
+/* -------------------- GET ALL DEALS -------------------- */
 router.get("/getCrmDeal", async (req, res) => {
   try {
     const deals = await CrmData.find({ type: "Deal" });
@@ -40,36 +54,48 @@ router.get("/getCrmDeal", async (req, res) => {
   }
 });
 
-// 4️⃣ Update CRM by _id
-router.put("/updateCrm/:id", async (req, res) => {
+/* -------------------- UPDATE CRM (WITH OPTIONAL IMAGE UPLOAD) -------------------- */
+router.put("/updateCrm/:id", upload.single("image"), async (req, res) => {
   try {
-    const crm = await CrmData.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!crm) return res.status(404).json({ message: "CRM not found" });
-    res.json(crm);
+    const updateData = { ...req.body };
+    if (req.file) updateData.image = req.file.filename;
+
+    const updatedCRM = await CrmData.findByIdAndUpdate(req.params.id, updateData, { new: true });
+
+    if (!updatedCRM) {
+      return res.status(404).json({ error: "CRM record not found" });
+    }
+
+    res.json({ success: true, message: "CRM updated", data: updatedCRM });
   } catch (error) {
+    console.error("❌ Update Error:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// 5️⃣ Update type (Lead → Deal)
+/* -------------------- CONVERT LEAD → DEAL -------------------- */
 router.put("/updateType/:id", async (req, res) => {
   try {
     const crm = await CrmData.findByIdAndUpdate(req.params.id, { type: "Deal" }, { new: true });
-    if (!crm) return res.status(404).json({ message: "CRM not found" });
-    res.json(crm);
+
+    if (!crm) return res.status(404).json({ error: "CRM not found" });
+
+    res.json({ success: true, message: "Lead converted to Deal", data: crm });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// 6️⃣ Delete CRM
+/* -------------------- DELETE CRM -------------------- */
 router.delete("/deleteCrm/:id", async (req, res) => {
   try {
-    const crm = await CrmData.findByIdAndDelete(req.params.id);
-    if (!crm) return res.status(404).json({ message: "CRM not found" });
-    res.json({ success: true, message: "Lead/Deal deleted" });
+    const deleted = await CrmData.findByIdAndDelete(req.params.id);
+
+    if (!deleted) return res.status(404).json({ error: "CRM not found" });
+
+    res.json({ success: true, message: "CRM deleted" });
   } catch (error) {
-    res.status(500).json({ message: "Server error", error });
+    res.status(500).json({ error: error.message });
   }
 });
 

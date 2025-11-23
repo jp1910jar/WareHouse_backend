@@ -11,10 +11,11 @@ const crmSchema = new mongoose.Schema({
   state: { type: String, required: true },
   requirements: { type: String },
   customRequirement: { type: String },
-  quantity: { type: Number, required: true }, // ✅ new field
+  quantity: { type: Number, required: true, min: 1 },
   status: { type: String, default: "Pending" },
   dealStatus: { type: String, default: "qualified" },
-  type: { type: String, enum: ["Lead", "Deal"], default: "Lead" },
+  type: { type: String, default: "Lead" },  // <-- enum removed
+  image: { type: String, default: null },
   createdAt: { type: Date, default: Date.now },
 });
 

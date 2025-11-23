@@ -38,6 +38,8 @@ app.use("/api/crm", crmRoutes);
 app.use("/api/purchases", purchaseRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/report", reportRoutes); // ✅ now it's in the right place
+app.use(express.urlencoded({ extended: true }));
+
 
 // MongoDB Connection
 mongoose
